@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Follow-up Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --border: #1e2330;
+    --accent: #f0a500;
+    --text: #e8eaf0;
+    --muted: #6b7290;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 24px;
+  }
+  .container { width:100%; max-width:1020px; }
+
+  .header {
+    display:flex; align-items:flex-end; gap:16px;
+    margin-bottom:28px; border-bottom:1px solid var(--border); padding-bottom:20px;
+  }
+  .header-label { font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); font-family:'DM Mono',monospace; margin-bottom:6px; }
+  .header h1 { font-size:28px; font-weight:800; letter-spacing:-.02em; color:var(--text); }
+  .header-meta { margin-left:auto; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); text-align:right; line-height:1.8; }
+  .active-tag { display:inline-block; background:rgba(240,165,0,.1); border:1px solid rgba(240,165,0,.25); color:var(--accent); border-radius:4px; padding:2px 8px; font-size:10px; letter-spacing:.12em; }
+
+  .legend { display:flex; gap:18px; margin-bottom:18px; flex-wrap:wrap; }
+  .legend-item { display:flex; align-items:center; gap:7px; font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:.1em; }
+  .legend-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+  .toolbar { display:flex; gap:10px; margin-bottom:14px; align-items:center; flex-wrap:wrap; }
+  .btn-add { background:var(--accent); color:#0d0f14; border:none; font-family:'Syne',sans-serif; font-size:13px; font-weight:700; padding:8px 18px; border-radius:6px; cursor:pointer; letter-spacing:.02em; }
+  .btn-add:hover { opacity:.88; }
+  .show-closed { margin-left:auto; display:flex; align-items:center; gap:7px; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); cursor:pointer; }
+  .show-closed input { cursor:pointer; accent-color:var(--accent); }
+
+  table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  thead th { background:#0a0c11; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); font-weight:500; padding:14px 20px; text-align:left; border-bottom:1px solid var(--border); }
+  tbody tr { border-bottom:1px solid var(--border); transition:background .15s; }
+  tbody tr:last-child { border-bottom:none; }
+  tbody tr:hover { background:#181c27; }
+  tbody tr.is-closed { opacity:.5; }
+  tbody tr.is-closed .title-text { text-decoration:line-through; color:var(--muted) !important; }
+  td { padding:18px 20px; vertical-align:top; font-size:14px; line-height:1.55; color:var(--text); }
+  .num { font-family:'DM Mono',monospace; font-size:12px; color:var(--muted); width:44px; }
+
+  .title-text { font-weight:600; font-size:14px; color:#f0f2f8; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .item-sub { font-size:11.5px; color:var(--muted); margin-top:5px; font-family:'DM Mono',monospace; line-height:1.5; }
+  .item-sub.warn { color:#c47a50; }
+
+  .owner-tag { display:inline-block; font-family:'DM Mono',monospace; font-size:11px; padding:3px 10px; border-radius:20px; margin:2px 4px 2px 0; background:#1a1e2c; border:1px solid #2a3050; color:#a8b0d0; }
+
+  .badge { display:inline-flex; align-items:center; gap:6px; font-family:'DM Mono',monospace; font-size:11px; font-weight:500; padding:5px 12px; border-radius:6px; letter-spacing:.04em; white-space:nowrap; }
+  .badge::before { content:''; width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .badge.closed       { background:rgba(60,180,100,.10); border:1px solid rgba(60,180,100,.28); color:#5ecb80; }
+  .badge.closed::before { background:#3cb464; }
+  .badge.eta-awaited  { background:rgba(224,90,43,.12); border:1px solid rgba(224,90,43,.3); color:#f07550; }
+  .badge.eta-awaited::before { background:#e05a2b; }
+  .badge.eta-set      { background:rgba(201,129,10,.12); border:1px solid rgba(201,129,10,.3); color:#e0a030; }
+  .badge.eta-set::before { background:#c9810a; }
+  .badge.action       { background:rgba(46,125,158,.12); border:1px solid rgba(46,125,158,.3); color:#50b8e0; }
+  .badge.action::before { background:#2e7d9e; }
+  .badge.pending      { background:rgba(130,80,200,.12); border:1px solid rgba(130,80,200,.3); color:#b080f0; }
+  .badge.pending::before { background:#8250c8; }
+
+  .status-note { font-size:11.5px; color:var(--muted); margin-top:5px; line-height:1.45; font-family:'DM Mono',monospace; }
+  .followup-pill { display:inline-flex; align-items:center; font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.14em; text-transform:uppercase; padding:2px 7px; border-radius:4px; background:rgba(240,165,0,.08); border:1px solid rgba(240,165,0,.2); color:rgba(240,165,0,.75); flex-shrink:0; }
+
+  .row-actions { display:none; gap:6px; margin-top:10px; }
+  tr:hover .row-actions { display:flex; }
+  .ra-btn { font-size:11px; padding:3px 9px; border-radius:4px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; font-family:'Syne',sans-serif; transition:all .12s; }
+  .ra-btn:hover { border-color:#3a4060; color:var(--text); background:#1a1e2c; }
+  .ra-btn.del { border-color:rgba(224,90,43,.35); color:#e05a2b; }
+  .ra-btn.del:hover { background:rgba(224,90,43,.08); }
+
+  /* Modal */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:200; }
+  .overlay.open { display:flex; }
+  .modal { background:#13161d; border:1px solid #2a3050; border-radius:12px; padding:28px; width:520px; max-width:95vw; max-height:90vh; overflow-y:auto; }
+  .modal h2 { font-size:18px; font-weight:700; color:var(--text); margin-bottom:20px; letter-spacing:-.01em; }
+  .form-row { margin-bottom:14px; }
+  .form-row label { display:block; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
+  .form-row input[type=text], .form-row input[type=date], .form-row select, .form-row textarea {
+    width:100%; font-size:13px; padding:8px 12px; border-radius:6px;
+    border:1px solid #2a3050; background:#0d0f14; color:var(--text);
+    font-family:'Syne',sans-serif; outline:none; transition:border .15s;
+  }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color:var(--accent); }
+  .form-row textarea { resize:vertical; min-height:60px; }
+  .form-row select option { background:#13161d; }
+  .checkbox-row { display:flex; align-items:center; gap:8px; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); cursor:pointer; }
+  .checkbox-row input { accent-color:var(--accent); cursor:pointer; }
+  .modal-footer { display:flex; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .modal-footer button { font-size:13px; font-family:'Syne',sans-serif; font-weight:600; padding:8px 18px; border-radius:6px; cursor:pointer; }
+  .btn-cancel { background:transparent; border:1px solid #2a3050; color:var(--muted); }
+  .btn-cancel:hover { border-color:#3a4060; color:var(--text); }
+  .btn-save { background:var(--accent); color:#0d0f14; border:none; }
+  .btn-save:hover { opacity:.88; }
+
+  .empty-state { text-align:center; padding:48px 20px; color:var(--muted); font-family:'DM Mono',monospace; font-size:13px; }
+
+  @media(max-width:700px) {
+    .header h1 { font-size:20px; }
+    td, th { padding:12px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div>
+      <div class="header-label">Follow-up Tracker</div>
+      <h1>Approvals &amp; Pending Actions</h1>
+    </div>
+    <div class="header-meta">
+      Updated: <span id="updated-date"></span><br>
+      <span class="active-tag">⟳ Active Follow-up</span>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#3cb464"></div>Closed</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#e05a2b"></div>ETA Awaited</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#c9810a"></div>ETA Confirmed</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2e7d9e"></div>Action Required</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8250c8"></div>ETA Pending</div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-add" onclick="openAdd()">+ Add Row</button>
+    <label class="show-closed">
+      <input type="checkbox" id="showClosed" onchange="render()" checked>
+      Show closed
+    </label>
+  </div>
+
+  <div style="overflow-x:auto;">
+    <table>
+      <colgroup><col style="width:48px"><col><col style="width:190px"><col style="width:230px"></colgroup>
+      <thead>
+        <tr><th>#</th><th>Item</th><th>Owner(s)</th><th>Status</th></tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modal-title">Add Row</h2>
+    <div class="form-row"><label>Title *</label><input type="text" id="f-title" placeholder="Item title"></div>
+    <div class="form-row"><label>Sub-note</label><textarea id="f-sub" placeholder="Optional detail or context"></textarea></div>
+    <div class="form-row"><label>Owner(s) — comma separated</label><input type="text" id="f-owners" placeholder="e.g. Abhilekh, Vijender"></div>
+    <div class="form-row">
+      <label>Status</label>
+      <select id="f-status" onchange="toggleEtaRow()">
+        <option value="eta-awaited">ETA Awaited</option>
+        <option value="action">Action Required</option>
+        <option value="eta-set">ETA Confirmed</option>
+        <option value="pending">ETA Pending</option>
+        <option value="closed">Closed</option>
+      </select>
+    </div>
+    <div class="form-row" id="eta-row" style="display:none"><label>ETA Date</label><input type="date" id="f-eta"></div>
+    <div class="form-row"><label>Status Note</label><input type="text" id="f-note" placeholder="Note shown below the badge"></div>
+    <div class="form-row">
+      <label class="checkbox-row"><input type="checkbox" id="f-followup"> Mark as Follow-up needed</label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveRow()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'followup-tracker-v1';
+
+const DEFAULT_ROWS = [
+  {id:1, title:"Approval on DMS load testing to implement on Axis Bank", sub:"", owners:["Abhilekh"], status:"closed", eta:"", note:"", followup:false},
+  {id:2, title:"Approval on script to apply iptables rule", sub:"", owners:["Sampad","Prashant"], status:"closed", eta:"", note:"", followup:false},
+  {id:3, title:"IDAM Integration — DMS Image", sub:"ETA still not available — follow-up needed", owners:["Abhilekh"], status:"eta-awaited", eta:"", note:"No update received yet", followup:true},
+  {id:4, title:"Active-Active Setup — Final Confirmation", sub:"Abhilekh to discuss with Vijender and confirm", owners:["Abhilekh","Vijender"], status:"action", eta:"", note:"Discussion pending with Vijender", followup:true},
+  {id:5, title:"ABS Installer with 3269 Port Support", sub:"", owners:[], status:"eta-set", eta:"2026-03-26", note:"", followup:false},
+  {id:6, title:"HyID Agent — Precision Support", sub:"Mobile token registration · Windows login · Timeout issue resolution", owners:[], status:"eta-awaited", eta:"", note:"ETA still not available — follow-up needed", followup:true},
+  {id:7, title:"Roaming Profile Support for HyID Client", sub:"ETA still not available — follow-up needed", owners:[], status:"eta-awaited", eta:"", note:"", followup:true},
+  {id:8, title:"Windows Authentication Logs Enhancement", sub:"ETA to be confirmed", owners:[], status:"pending", eta:"", note:"Awaiting confirmation", followup:false},
+];
+
+let rows = [];
+let nextId = 1;
+let editingId = null;
+
+function load() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      rows = parsed.rows || DEFAULT_ROWS;
+      nextId = parsed.nextId || (Math.max(...rows.map(r=>r.id)) + 1);
+    } else {
+      rows = JSON.parse(JSON.stringify(DEFAULT_ROWS));
+      nextId = 9;
+    }
+  } catch(e) {
+    rows = JSON.parse(JSON.stringify(DEFAULT_ROWS));
+    nextId = 9;
+  }
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ rows, nextId }));
+}
+
+const STATUS_LABEL = {
+  "closed":"Closed","eta-awaited":"ETA Awaited","eta-set":"ETA Confirmed","action":"Action Required","pending":"ETA Pending"
+};
+
+function fmtDate(val) {
+  if (!val) return "";
+  const d = new Date(val + "T00:00:00");
+  return d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+}
+
+function todayStr() {
+  return new Date().toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+}
+
+function render() {
+  document.getElementById('updated-date').textContent = todayStr();
+  const showClosed = document.getElementById('showClosed').checked;
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  let idx = 0;
+
+  rows.forEach(r => {
+    if (!showClosed && r.status === 'closed') return;
+    idx++;
+    const tr = document.createElement('tr');
+    if (r.status === 'closed') tr.className = 'is-closed';
+
+    const badgeText = r.status === 'eta-set'
+      ? 'ETA: ' + fmtDate(r.eta)
+      : (r.status === 'closed' ? '✓ Closed' : STATUS_LABEL[r.status]);
+
+    const badgeHtml = `<span class="badge ${r.status}">${badgeText}</span>`
+      + (r.note ? `<div class="status-note">${r.note}</div>` : '');
+
+    const subClass = (r.followup || r.status === 'eta-awaited') ? 'item-sub warn' : 'item-sub';
+    const titleHtml = `<div class="title-text">
+        <span>${escHtml(r.title)}</span>
+        ${r.followup ? '<span class="followup-pill">↻ Follow-up</span>' : ''}
+      </div>`
+      + (r.sub ? `<div class="${subClass}">${escHtml(r.sub)}</div>` : '');
+
+    const ownersHtml = r.owners.length
+      ? r.owners.map(o => `<span class="owner-tag">${escHtml(o)}</span>`).join('')
+      : '—';
+
+    tr.innerHTML = `
+      <td class="num">${String(idx).padStart(2,'0')}</td>
+      <td>
+        ${titleHtml}
+        <div class="row-actions">
+          <button class="ra-btn" onclick="openEdit(${r.id})">Edit</button>
+          <button class="ra-btn" onclick="toggleClosed(${r.id})">${r.status === 'closed' ? 'Reopen' : 'Mark closed'}</button>
+          <button class="ra-btn del" onclick="deleteRow(${r.id})">Delete</button>
+        </div>
+      </td>
+      <td>${ownersHtml}</td>
+      <td>${badgeHtml}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if (idx === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="4"><div class="empty-state">No items to show. Add a row to get started.</div></td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleEtaRow() {
+  document.getElementById('eta-row').style.display =
+    document.getElementById('f-status').value === 'eta-set' ? 'block' : 'none';
+}
+
+function openAdd() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Add Row';
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-sub').value = '';
+  document.getElementById('f-owners').value = '';
+  document.getElementById('f-status').value = 'eta-awaited';
+  document.getElementById('f-eta').value = '';
+  document.getElementById('f-note').value = '';
+  document.getElementById('f-followup').checked = false;
+  toggleEtaRow();
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('f-title').focus();
+}
+
+function openEdit(id) {
+  const r = rows.find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = 'Edit Row';
+  document.getElementById('f-title').value = r.title;
+  document.getElementById('f-sub').value = r.sub;
+  document.getElementById('f-owners').value = r.owners.join(', ');
+  document.getElementById('f-status').value = r.status;
+  document.getElementById('f-eta').value = r.eta;
+  document.getElementById('f-note').value = r.note;
+  document.getElementById('f-followup').checked = r.followup;
+  toggleEtaRow();
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+}
+
+function saveRow() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { document.getElementById('f-title').focus(); return; }
+  const r = {
+    id: editingId || nextId++,
+    title,
+    sub: document.getElementById('f-sub').value.trim(),
+    owners: document.getElementById('f-owners').value.split(',').map(x=>x.trim()).filter(Boolean),
+    status: document.getElementById('f-status').value,
+    eta: document.getElementById('f-eta').value,
+    note: document.getElementById('f-note').value.trim(),
+    followup: document.getElementById('f-followup').checked,
+  };
+  if (editingId) {
+    const i = rows.findIndex(x => x.id === editingId);
+    if (i > -1) rows[i] = r;
+  } else {
+    rows.push(r);
+  }
+  save();
+  closeModal();
+  render();
+}
+
+function toggleClosed(id) {
+  const r = rows.find(x => x.id === id);
+  if (r) r.status = r.status === 'closed' ? 'pending' : 'closed';
+  save();
+  render();
+}
+
+function deleteRow(id) {
+  if (!confirm('Delete this row?')) return;
+  rows = rows.filter(x => x.id !== id);
+  save();
+  render();
+}
+
+// Close modal on backdrop click
+document.getElementById('overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('overlay')) closeModal();
+});
+
+// Close modal on Escape
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+
+load();
+render();
+</script>
+</body>
+</html>
